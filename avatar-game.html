@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef4ff">
+  <title>アバター探索ゲーム</title>
+  <style>
+    :root {
+      font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
+      color: #26324a;
+      background: #eef4ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .game-shell {
+      width: min(960px, 100%);
+    }
+
+    .title-row {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 5vw, 2.25rem);
+    }
+
+    .score {
+      min-width: 112px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: #fff;
+      box-shadow: 0 6px 18px rgb(44 74 140 / 10%);
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .game-wrap {
+      position: relative;
+      overflow: hidden;
+      border: 8px solid #fff;
+      border-radius: 20px;
+      background: #dfeaff;
+      box-shadow: 0 18px 40px rgb(44 74 140 / 14%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+    }
+
+    .notice {
+      position: absolute;
+      inset: 50% auto auto 50%;
+      display: none;
+      width: min(420px, calc(100% - 32px));
+      transform: translate(-50%, -50%);
+      padding: 24px;
+      border-radius: 16px;
+      background: rgb(255 255 255 / 94%);
+      box-shadow: 0 14px 30px rgb(44 74 140 / 18%);
+      text-align: center;
+    }
+
+    .notice.visible {
+      display: block;
+    }
+
+    .notice strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 1.35rem;
+    }
+
+    .hint {
+      margin: 12px 0 0;
+      color: #667795;
+      text-align: center;
+    }
+
+    button {
+      margin-top: 14px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #6758d8;
+      color: #fff;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 12px;
+      }
+
+      .title-row {
+        align-items: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <div class="title-row">
+      <h1>アバター探索</h1>
+      <div class="score" id="score">宝石 0 / 5</div>
+    </div>
+
+    <div class="game-wrap">
+      <canvas id="game" width="960" height="540" aria-label="アバター移動ゲーム"></canvas>
+      <div class="notice" id="notice" role="status">
+        <strong>クリア！</strong>
+        宝石をぜんぶ集めました。
+        <br>
+        <button id="restart" type="button">もう一度プレイ</button>
+      </div>
+    </div>
+    <p class="hint">WASDキーまたは矢印キーで移動して、宝石を5つ集めよう</p>
+  </main>
+
+  <script>
+    const canvas = document.querySelector("#game");
+    const context = canvas.getContext("2d");
+    const scoreElement = document.querySelector("#score");
+    const notice = document.querySelector("#notice");
+    const restartButton = document.querySelector("#restart");
+
+    const keys = new Set();
+    const avatar = {
+      x: 80,
+      y: 270,
+      radius: 20,
+      speed: 220,
+      direction: 1
+    };
+
+    const walls = [
+      { x: 250, y: 90, width: 30, height: 210 },
+      { x: 250, y: 390, width: 30, height: 100 },
+      { x: 430, y: 220, width: 230, height: 30 },
+      { x: 660, y: 220, width: 30, height: 220 },
+      { x: 780, y: 100, width: 30, height: 220 }
+    ];
+
+    const gemPositions = [
+      { x: 170, y: 150 },
+      { x: 370, y: 100 },
+      { x: 560, y: 130 },
+      { x: 750, y: 360 },
+      { x: 870, y: 470 }
+    ];
+
+    let gems = [];
+    let collected = 0;
+    let lastTime = performance.now();
+    let completed = false;
+
+    function resetGame() {
+      avatar.x = 80;
+      avatar.y = 270;
+      avatar.direction = 1;
+      gems = gemPositions.map((gem) => ({ ...gem, collected: false }));
+      collected = 0;
+      completed = false;
+      notice.classList.remove("visible");
+      updateScore();
+    }
+
+    function updateScore() {
+      scoreElement.textContent = `宝石 ${collected} / ${gemPositions.length}`;
+    }
+
+    function circleRectCollision(circle, rectangle) {
+      const closestX = Math.max(rectangle.x, Math.min(circle.x, rectangle.x + rectangle.width));
+      const closestY = Math.max(rectangle.y, Math.min(circle.y, rectangle.y + rectangle.height));
+      const dx = circle.x - closestX;
+      const dy = circle.y - closestY;
+      return dx * dx + dy * dy < circle.radius * circle.radius;
+    }
+
+    function moveAvatar(deltaTime) {
+      let dx = 0;
+      let dy = 0;
+
+      if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
+      if (keys.has("arrowright") || keys.has("d")) dx += 1;
+      if (keys.has("arrowup") || keys.has("w")) dy -= 1;
+      if (keys.has("arrowdown") || keys.has("s")) dy += 1;
+
+      if (dx !== 0 && dy !== 0) {
+        const length = Math.sqrt(2);
+        dx /= length;
+        dy /= length;
+      }
+
+      if (dx > 0) avatar.direction = 1;
+      if (dx < 0) avatar.direction = -1;
+
+      avatar.x += dx * avatar.speed * deltaTime;
+      avatar.x = Math.max(avatar.radius, Math.min(canvas.width - avatar.radius, avatar.x));
+      for (const wall of walls) {
+        if (circleRectCollision(avatar, wall)) {
+          avatar.x -= dx * avatar.speed * deltaTime;
+          break;
+        }
+      }
+
+      avatar.y += dy * avatar.speed * deltaTime;
+      avatar.y = Math.max(avatar.radius, Math.min(canvas.height - avatar.radius, avatar.y));
+      for (const wall of walls) {
+        if (circleRectCollision(avatar, wall)) {
+          avatar.y -= dy * avatar.speed * deltaTime;
+          break;
+        }
+      }
+    }
+
+    function collectGems() {
+      for (const gem of gems) {
+        if (gem.collected) continue;
+        const dx = avatar.x - gem.x;
+        const dy = avatar.y - gem.y;
+        if (dx * dx + dy * dy < 38 * 38) {
+          gem.collected = true;
+          collected += 1;
+          updateScore();
+
+          if (collected === gems.length) {
+            completed = true;
+            notice.classList.add("visible");
+          }
+        }
+      }
+    }
+
+    function drawBackground() {
+      context.fillStyle = "#eef4ff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      context.fillStyle = "#dce7fb";
+      for (let x = 20; x < canvas.width; x += 60) {
+        for (let y = 20; y < canvas.height; y += 60) {
+          context.beginPath();
+          context.arc(x, y, 2, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+    }
+
+    function drawWalls() {
+      for (const wall of walls) {
+        context.fillStyle = "#7d93ba";
+        context.fillRect(wall.x, wall.y, wall.width, wall.height);
+
+        context.fillStyle = "#95a8c9";
+        context.fillRect(wall.x + 5, wall.y + 5, wall.width - 10, 5);
+      }
+    }
+
+    function drawGem(gem) {
+      context.save();
+      context.translate(gem.x, gem.y);
+      context.rotate(Math.PI / 4);
+      context.fillStyle = "#ffca3a";
+      context.strokeStyle = "#fff4a8";
+      context.lineWidth = 4;
+      context.beginPath();
+      context.rect(-12, -12, 24, 24);
+      context.fill();
+      context.stroke();
+      context.restore();
+    }
+
+    function drawAvatar() {
+      context.save();
+      context.translate(avatar.x, avatar.y);
+
+      context.fillStyle = "#5bd4b5";
+      context.beginPath();
+      context.arc(0, -2, avatar.radius, 0, Math.PI * 2);
+      context.fill();
+
+      context.fillStyle = "#26324a";
+      context.beginPath();
+      context.arc(-7 * avatar.direction, -7, 3, 0, Math.PI * 2);
+      context.arc(7 * avatar.direction, -7, 3, 0, Math.PI * 2);
+      context.fill();
+
+      context.strokeStyle = "#26324a";
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(0, 2, 7, 0.2, Math.PI - 0.2);
+      context.stroke();
+
+      context.restore();
+    }
+
+    function gameLoop(time) {
+      const deltaTime = Math.min((time - lastTime) / 1000, 0.05);
+      lastTime = time;
+
+      if (!completed) {
+        moveAvatar(deltaTime);
+        collectGems();
+      }
+
+      drawBackground();
+      drawWalls();
+      for (const gem of gems) {
+        if (!gem.collected) drawGem(gem);
+      }
+      drawAvatar();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key)) {
+        event.preventDefault();
+        keys.add(key);
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      keys.delete(event.key.toLowerCase());
+    });
+
+    restartButton.addEventListener("click", resetGame);
+
+    resetGame();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
