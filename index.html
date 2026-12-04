@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>ToDoリスト</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
+      color: #20242c;
+      background: #f5f6f8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 64px 20px;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .app {
+      width: min(100%, 560px);
+      margin: 0 auto;
+    }
+
+    .heading {
+      margin: 0 0 28px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #667085;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 7vw, 2.6rem);
+      letter-spacing: -0.04em;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: #667085;
+      font-size: 0.96rem;
+    }
+
+    .panel {
+      overflow: hidden;
+      border: 1px solid #e7e9ee;
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: 0 12px 32px rgb(26 35 50 / 6%);
+    }
+
+    .add-form {
+      display: flex;
+      gap: 10px;
+      padding: 20px;
+      border-bottom: 1px solid #edf0f3;
+    }
+
+    .add-form input {
+      min-width: 0;
+      flex: 1;
+      padding: 12px 14px;
+      border: 1px solid #dfe3e9;
+      border-radius: 10px;
+      outline: none;
+    }
+
+    .add-form input:focus {
+      border-color: #6758d8;
+      box-shadow: 0 0 0 3px rgb(103 88 216 / 14%);
+    }
+
+    .add-form button {
+      padding: 0 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #6758d8;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .add-form button:hover {
+      background: #5545c5;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid #edf0f3;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .filter,
+    .clear-button {
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #667085;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+
+    .filter[aria-pressed="true"] {
+      background: #f0efff;
+      color: #5545c5;
+      font-weight: 700;
+    }
+
+    .clear-button {
+      flex-shrink: 0;
+      color: #8b5260;
+    }
+
+    .clear-button:hover:not(:disabled) {
+      background: #fff3f4;
+    }
+
+    .clear-button:disabled {
+      color: #b7bdc7;
+      cursor: default;
+    }
+
+    .task-list {
+      margin: 0;
+      padding: 4px 20px;
+      list-style: none;
+    }
+
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 58px;
+      border-bottom: 1px solid #f0f1f4;
+    }
+
+    .task:last-child {
+      border-bottom: 0;
+    }
+
+    .task input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: #6758d8;
+      cursor: pointer;
+    }
+
+    .task-label {
+      min-width: 0;
+      flex: 1;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+
+    .task--completed .task-label {
+      color: #9299a5;
+      text-decoration: line-through;
+    }
+
+    .delete-button {
+      padding: 7px 9px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #89909d;
+      cursor: pointer;
+    }
+
+    .delete-button:hover {
+      background: #fff3f4;
+      color: #a63e52;
+    }
+
+    .empty-state {
+      padding: 38px 20px 42px;
+      color: #818896;
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-top: 1px solid #edf0f3;
+      color: #7a8290;
+      font-size: 0.84rem;
+    }
+
+    button:focus-visible {
+      outline: 3px solid rgb(103 88 216 / 35%);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 36px 14px;
+      }
+
+      .add-form,
+      .toolbar {
+        padding-right: 14px;
+        padding-left: 14px;
+      }
+
+      .task-list {
+        padding-right: 14px;
+        padding-left: 14px;
+      }
+
+      .toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="heading">
+      <p class="eyebrow">MY DAILY LIST</p>
+      <h1>ToDoリスト</h1>
+      <p class="subtitle">やることをひとつずつ、片づけよう。</p>
+    </header>
+
+    <section class="panel" aria-label="タスク管理">
+      <form class="add-form" id="add-form">
+        <label for="task-input" class="visually-hidden">新しいタスク</label>
+        <input id="task-input" name="task" type="text" maxlength="200" placeholder="やることを入力..." autocomplete="off" required>
+        <button type="submit">追加</button>
+      </form>
+
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="タスクの表示">
+          <button class="filter" type="button" data-filter="all" aria-pressed="true">すべて</button>
+          <button class="filter" type="button" data-filter="active" aria-pressed="false">未完了</button>
+          <button class="filter" type="button" data-filter="completed" aria-pressed="false">完了</button>
+        </div>
+        <button class="clear-button" id="clear-completed" type="button">完了を削除</button>
+      </div>
+
+      <ul class="task-list" id="task-list" aria-label="タスク一覧"></ul>
+      <div class="empty-state" id="empty-state" aria-live="polite">
+        まだタスクはありません。<br>上の入力欄から追加してみましょう。
+      </div>
+      <footer class="footer">
+        <span id="task-count" aria-live="polite">未完了 0 件</span>
+        <span>このブラウザーに自動保存されます</span>
+      </footer>
+    </section>
+  </main>
+
+  <style>
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+  </style>
+
+  <script>
+    const storageKey = "todo-list-items";
+    const form = document.querySelector("#add-form");
+    const input = document.querySelector("#task-input");
+    const list = document.querySelector("#task-list");
+    const emptyState = document.querySelector("#empty-state");
+    const count = document.querySelector("#task-count");
+    const clearCompletedButton = document.querySelector("#clear-completed");
+    const filterButtons = [...document.querySelectorAll(".filter")];
+
+    let tasks = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    let currentFilter = "all";
+
+    function saveTasks() {
+      localStorage.setItem(storageKey, JSON.stringify(tasks));
+    }
+
+    function render() {
+      const visibleTasks = tasks.filter((task) => {
+        if (currentFilter === "active") return !task.completed;
+        if (currentFilter === "completed") return task.completed;
+        return true;
+      });
+
+      list.replaceChildren();
+      for (const task of visibleTasks) {
+        const item = document.createElement("li");
+        item.className = `task${task.completed ? " task--completed" : ""}`;
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = task.completed;
+        checkbox.setAttribute("aria-label", `${task.text}を完了にする`);
+        checkbox.addEventListener("change", () => {
+          task.completed = checkbox.checked;
+          saveTasks();
+          render();
+        });
+
+        const label = document.createElement("span");
+        label.className = "task-label";
+        label.textContent = task.text;
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete-button";
+        deleteButton.type = "button";
+        deleteButton.textContent = "削除";
+        deleteButton.setAttribute("aria-label", `${task.text}を削除`);
+        deleteButton.addEventListener("click", () => {
+          tasks = tasks.filter((entry) => entry.id !== task.id);
+          saveTasks();
+          render();
+        });
+
+        item.append(checkbox, label, deleteButton);
+        list.append(item);
+      }
+
+      const remaining = tasks.filter((task) => !task.completed).length;
+      count.textContent = `未完了 ${remaining} 件`;
+      emptyState.hidden = visibleTasks.length > 0;
+      clearCompletedButton.disabled = !tasks.some((task) => task.completed);
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      tasks.push({ id: crypto.randomUUID(), text, completed: false });
+      saveTasks();
+      input.value = "";
+      currentFilter = "all";
+      filterButtons.forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.filter === currentFilter));
+      });
+      render();
+      input.focus();
+    });
+
+    filterButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        currentFilter = button.dataset.filter;
+        filterButtons.forEach((filterButton) => {
+          filterButton.setAttribute("aria-pressed", String(filterButton === button));
+        });
+        render();
+      });
+    });
+
+    clearCompletedButton.addEventListener("click", () => {
+      tasks = tasks.filter((task) => !task.completed);
+      saveTasks();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
